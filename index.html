@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vardiya Takip</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card: #111827;
+    --border: #1e2d40;
+    --gunduz: #f59e0b;
+    --gece: #3b82f6;
+    --izin: #10b981;
+    --arac: #e879f9;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --g1: #f59e0b; --g2: #a78bfa; --g3: #fb7185; --g4: #38bdf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Syne', sans-serif; min-height: 100vh; padding: 20px;
+    background-image: radial-gradient(ellipse at 20% 20%, rgba(59,130,246,0.08) 0%, transparent 50%),
+                      radial-gradient(ellipse at 80% 80%, rgba(245,158,11,0.08) 0%, transparent 50%);
+  }
+  h1 {
+    font-size: clamp(1.4rem,4vw,2.2rem); font-weight: 800; text-align: center;
+    letter-spacing: -0.02em; margin-bottom: 6px;
+    background: linear-gradient(135deg, var(--gunduz), var(--gece));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle { text-align: center; color: var(--muted); font-size: 0.8rem; font-family: 'Space Mono', monospace; margin-bottom: 20px; }
+
+  /* NAV TABS */
+  .nav-tabs {
+    display: flex; gap: 6px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 6px; margin-bottom: 16px;
+  }
+  .nav-tab {
+    flex: 1; padding: 10px 6px; border-radius: 10px; border: none; cursor: pointer;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem;
+    background: transparent; color: var(--muted); transition: all 0.2s; white-space: nowrap;
+  }
+  .nav-tab.active {
+    background: linear-gradient(135deg, rgba(245,158,11,0.2), rgba(59,130,246,0.2));
+    color: var(--text); border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  /* MOD TOGGLE küçük */
+  .mod-toggle {
+    display: flex; gap: 6px; margin-bottom: 14px;
+  }
+  .mod-btn {
+    flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+    cursor: pointer; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.78rem;
+    background: transparent; color: var(--muted); transition: all 0.2s;
+  }
+  .mod-btn.active { background: rgba(59,130,246,0.15); color: var(--text); border-color: rgba(59,130,246,0.4); }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .card label { display: block; font-size: 0.72rem; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .field-hint { font-size: 0.65rem; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: -10px; margin-bottom: 10px; opacity: 0.75; }
+  .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .input-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 540px) { .input-row, .input-row.three { grid-template-columns: 1fr; } }
+  input, select {
+    width: 100%; background: #0d1420; border: 1px solid var(--border); border-radius: 10px;
+    color: var(--text); font-family: 'Space Mono', monospace; font-size: 0.85rem;
+    padding: 11px 13px; outline: none; transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--gece); }
+  select option { background: #0d1420; }
+
+  .btn {
+    width: 100%; padding: 13px; border-radius: 12px; border: none; cursor: pointer;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.04em;
+    background: linear-gradient(135deg, #f59e0b, #3b82f6); color: #0a0e1a;
+    transition: opacity 0.2s, transform 0.1s; margin-top: 12px;
+  }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn.secondary {
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
+    margin-top: 8px; font-size: 0.82rem; padding: 10px;
+  }
+  .btn.secondary:hover { color: var(--text); border-color: var(--text); }
+  .btn.danger { background: rgba(251,113,133,0.15); color: #fb7185; border: 1px solid rgba(251,113,133,0.3); margin-top: 8px; font-size: 0.82rem; padding: 10px; }
+
+  /* BANNERS */
+  .today-banner { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 14px; margin-bottom: 16px; animation: fadeIn 0.4s ease; }
+  .today-banner.gunduz { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); }
+  .today-banner.gece   { background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.3); }
+  .today-banner.izin   { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
+  .today-icon { font-size: 2rem; flex-shrink: 0; }
+  .today-info h2 { font-size: 1.2rem; font-weight: 800; }
+  .today-info h2.gunduz { color: var(--gunduz); }
+  .today-info h2.gece   { color: var(--gece); }
+  .today-info h2.izin   { color: var(--izin); }
+  .today-info p { color: var(--muted); font-size: 0.77rem; font-family: 'Space Mono', monospace; margin-top: 3px; }
+
+  .today-4grup { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; animation: fadeIn 0.4s ease; }
+  @media (max-width: 640px) { .today-4grup { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 400px) { .today-4grup { grid-template-columns: 1fr; } }
+  .grup-card { border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .grup-card.gc1 { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); }
+  .grup-card.gc2 { background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.2); }
+  .grup-card.gc3 { background: rgba(251,113,133,0.1); border: 1px solid rgba(251,113,133,0.2); }
+  .grup-card.gc4 { background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.2); }
+  .grup-card.gc1.benim { border: 2px solid var(--g1); box-shadow: 0 0 16px rgba(245,158,11,0.15); }
+  .grup-card.gc2.benim { border: 2px solid var(--g2); box-shadow: 0 0 16px rgba(167,139,250,0.15); }
+  .grup-card.gc3.benim { border: 2px solid var(--g3); box-shadow: 0 0 16px rgba(251,113,133,0.15); }
+  .grup-card.gc4.benim { border: 2px solid var(--g4); box-shadow: 0 0 16px rgba(56,189,248,0.15); }
+  .grup-title-label { font-size: 0.68rem; font-family: 'Space Mono', monospace; color: var(--muted); margin-bottom: 4px; }
+  .gc1-text{color:var(--g1);font-weight:700;} .gc2-text{color:var(--g2);font-weight:700;} .gc3-text{color:var(--g3);font-weight:700;} .gc4-text{color:var(--g4);font-weight:700;}
+  .grup-vardiya { font-size: 1rem; font-weight: 800; }
+  .grup-vardiya.gunduz{color:var(--gunduz);} .grup-vardiya.gece{color:var(--gece);} .grup-vardiya.izin{color:var(--izin);}
+  .grup-sub { font-size: 0.68rem; font-family: 'Space Mono', monospace; color: var(--muted); }
+  .benim-tag { font-size: 0.58rem; background: white; color: #0a0e1a; border-radius: 4px; padding: 1px 5px; font-weight: 700; display: inline-block; margin-top: 3px; }
+
+  /* VARDİYA LİSTE */
+  .list-title { font-size: 0.72rem; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .vardiya-grid { display: flex; flex-direction: column; gap: 4px; }
+
+  .vardiya-row {
+    display: grid; grid-template-columns: 110px 1fr auto; align-items: center;
+    gap: 8px; padding: 7px 12px; border-radius: 8px; animation: slideIn 0.3s ease both; border: 1px solid transparent;
+  }
+  .vardiya-row.gunduz { background: rgba(245,158,11,0.07); border-color: rgba(245,158,11,0.15); }
+  .vardiya-row.gece   { background: rgba(59,130,246,0.07); border-color: rgba(59,130,246,0.15); }
+  .vardiya-row.izin   { background: rgba(16,185,129,0.07); border-color: rgba(16,185,129,0.15); }
+  .vardiya-row.bugun {
+    border: 2px solid #ffffff !important;
+    box-shadow: 0 0 20px rgba(255,255,255,0.3);
+    transform: scale(1.02);
+    position: relative;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+  }
+
+  .vardiya-row-4 {
+    display: grid; grid-template-columns: 82px repeat(4, 1fr); align-items: center; gap: 4px; padding: 7px 8px; border-radius: 8px; animation: slideIn 0.3s ease both; border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+  }
+  .vardiya-row-4.bugun {
+    border: 2px solid #ffffff !important;
+    box-shadow: 0 0 20px rgba(255,255,255,0.3);
+    transform: scale(1.01);
+    animation: pulse 2s infinite;
+  }
+  .vh { display: grid; grid-template-columns: 82px repeat(4, 1fr); gap: 4px; padding: 3px 8px 7px; font-size: 0.58rem; font-family: 'Space Mono', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+  .vh span:not(:first-child) { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vr-date { font-family: 'Space Mono', monospace; color: var(--muted); font-size: 0.68rem; }
+  .vr-day  { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--muted); text-align: right; }
+
+  .vardiya-row, .vardiya-row-4 { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+
+  .vardiya-row-4 .badge {
+    width: 100%; text-align: center; box-sizing: border-box;
+    padding: 3px 2px; font-size: 0.6rem; overflow: hidden; text-overflow: ellipsis;
+  }
+  @media (max-width: 480px) {
+    .vardiya-row-4, .vh { grid-template-columns: 60px repeat(4, 1fr); gap: 3px; padding-left: 6px; padding-right: 6px; }
+    .vardiya-row-4 .badge { font-size: 0.54rem; padding: 3px 1px; }
+    .vardiya-row-4 .vr-date { font-size: 0.6rem; }
+  }
+
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; letter-spacing: 0.03em; font-family: 'Space Mono', monospace; white-space: nowrap; }
+  .badge.gunduz { background: rgba(245,158,11,0.2); color: var(--gunduz); }
+  .badge.gece   { background: rgba(59,130,246,0.2); color: var(--gece); }
+  .badge.izin   { background: rgba(16,185,129,0.2); color: var(--izin); }
+  .badge.benim-badge { outline: 1px solid currentColor; }
+  .bugun-tag {
+    font-size: 0.58rem;
+    font-family: 'Space Mono', monospace;
+    background: #ffffff;
+    color: #0a0e1a;
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-weight: 700;
+    display: inline-block;
+    margin-left: 4px;
+    animation: pulse 1.5s infinite;
+  }
+
+  /* ===== ARAÇ SIRASI TAB ===== */
+  .arac-section-title {
+    font-size: 0.72rem; color: var(--muted); font-family: 'Space Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+
+  /* Kişi listesi */
+  .kisi-listesi { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .kisi-satir {
+    display: grid; grid-template-columns: 1fr 36px; gap: 8px; align-items: center;
+  }
+  .kisi-satir input { padding: 9px 12px; font-size: 0.85rem; }
+  .sil-btn {
+    width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 1rem;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0;
+  }
+  .sil-btn:hover { background: rgba(251,113,133,0.15); color: #fb7185; border-color: rgba(251,113,133,0.4); }
+
+  .ekle-btn {
+    padding: 9px 16px; border-radius: 8px; border: 1px dashed var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 0.82rem; width: 100%; transition: all 0.2s;
+  }
+  .ekle-btn:hover { border-color: var(--gece); color: var(--text); }
+
+  /* Araç listesi satırları */
+  .arac-row {
+    display: grid; align-items: center; gap: 8px;
+    padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.02); animation: slideIn 0.3s ease both;
+    margin-bottom: 5px;
+    transition: all 0.2s;
+    grid-template-columns: 118px 74px 1fr;
+    cursor: pointer;
+    touch-action: pan-y;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  .arac-row.bugun-arac {
+    border: 2px solid #ffffff !important;
+    box-shadow: 0 0 20px rgba(255,255,255,0.3);
+    transform: scale(1.01);
+    animation: pulse 2s infinite;
+    background: rgba(232,121,249,0.15);
+  }
+  .arac-row.izin-gun { opacity: 0.45; }
+
+  .arac-date {
+    font-family: 'Space Mono', monospace; color: var(--muted); font-size: 0.7rem; white-space: nowrap;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  }
+  .arac-date .bugun-tag { margin-left: 0; }
+  .arac-badge-gun { font-size: 0.65rem; }
+
+  .arac-kisi {
+    display: flex; align-items: center; gap: 6px;
+    font-weight: 700; font-size: 0.82rem; white-space: nowrap;
+  }
+  .arac-kisi .dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .arac-kisi.borclu { color: #fb7185; }
+  .arac-kisi.telafi { color: #34d399; }
+
+  .musait-btn {
+    padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer;
+    font-family: 'Space Mono', monospace; font-size: 0.62rem; font-weight: 700;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .musait-btn.musait-degil {
+    background: rgba(251,113,133,0.15); color: #fb7185; border-color: rgba(251,113,133,0.4);
+  }
+  .musait-btn:hover { border-color: #fb7185; color: #fb7185; }
+
+  .yerine-sec {
+    padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(232,121,249,0.4);
+    background: rgba(232,121,249,0.1); color: #e879f9; cursor: pointer;
+    font-family: 'Space Mono', monospace; font-size: 0.62rem; font-weight: 700;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .yerine-sec:hover { background: rgba(232,121,249,0.2); }
+
+  /* Borç paneli */
+  .borc-panel {
+    background: rgba(232,121,249,0.06); border: 1px solid rgba(232,121,249,0.2);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .borc-title { font-size: 0.7rem; font-family: 'Space Mono', monospace; color: #e879f9; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .borc-satir { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(232,121,249,0.1); font-size: 0.8rem; }
+  .borc-satir:last-child { border-bottom: none; }
+  .borc-isim { color: #e879f9; font-weight: 700; }
+  .borc-miktar { font-family: 'Space Mono', monospace; color: var(--muted); font-size: 0.75rem; }
+  .borc-sifir { color: var(--izin); font-size: 0.8rem; text-align: center; padding: 4px; }
+
+  /* İstatistik */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px,1fr)); gap: 8px; margin-bottom: 16px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; text-align: center; }
+  .stat-name { font-size: 0.7rem; color: var(--muted); font-family: 'Space Mono', monospace; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-val { font-size: 1.3rem; font-weight: 800; }
+  .stat-val.pozitif { color: var(--izin); }
+  .stat-val.negatif { color: #fb7185; }
+  .stat-val.sifir   { color: var(--muted); }
+
+  /* Modal */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 100; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 24px; width: 100%; max-width: 360px; animation: fadeIn 0.2s ease;
+  }
+  .modal h3 { font-size: 1rem; font-weight: 800; margin-bottom: 6px; }
+  .modal p { font-size: 0.8rem; color: var(--muted); font-family: 'Space Mono', monospace; margin-bottom: 16px; }
+  .modal-kisiler { display: flex; flex-direction: column; gap: 8px; }
+  .modal-kisi-btn {
+    padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03); color: var(--text); cursor: pointer;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.9rem;
+    transition: all 0.15s; text-align: left; display: flex; align-items: center; gap: 10px;
+  }
+  .modal-kisi-btn:hover { background: rgba(232,121,249,0.15); border-color: var(--arac); }
+  .modal-iptal {
+    margin-top: 10px; width: 100%; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: transparent; color: var(--muted);
+    cursor: pointer; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem;
+    transition: all 0.15s;
+  }
+  .modal-iptal:hover { color: var(--text); border-color: var(--text); }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: translateX(0); } }
+  .hidden { display: none; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* AYARLAR AÇILIR-KAPANIR PANEL */
+  .settings-toggle-btn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 16px; margin-bottom: 12px; cursor: pointer;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; color: var(--text);
+    transition: border-color 0.2s;
+  }
+  .settings-toggle-btn:hover { border-color: var(--gece); }
+  .settings-toggle-btn .chevron { color: var(--muted); font-size: 0.9rem; transition: transform 0.2s; flex-shrink: 0; margin-left: 10px; }
+  .ayarlar-panel {
+    display: grid; grid-template-rows: 1fr; overflow: hidden;
+    transition: grid-template-rows 0.25s ease;
+  }
+  .ayarlar-panel.kapali { grid-template-rows: 0fr; }
+  .ayarlar-panel > .ayarlar-inner { min-height: 0; overflow: hidden; }
+
+  .info-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 20px; font-size: 0.65rem;
+    font-family: 'Space Mono', monospace; font-weight: 700;
+  }
+  .info-chip.telafi-chip { background: rgba(52,211,153,0.15); color: #34d399; border: 1px solid rgba(52,211,153,0.3); }
+  .info-chip.borc-chip   { background: rgba(251,113,133,0.15); color: #fb7185; border: 1px solid rgba(251,113,133,0.3); }
+</style>
+</head>
+<body>
+
+<h1>🏭 Vardiya Takip</h1>
+<p class="subtitle">4 GRUP · DÖNER SİSTEM · ARAÇ SIRASI</p>
+
+<!-- ANA SEKMELER -->
+<div class="nav-tabs">
+  <button class="nav-tab active" id="tabVardiya" onclick="switchTab('vardiya')">📅 Vardiya</button>
+  <button class="nav-tab" id="tabArac" onclick="switchTab('arac')">🚗 Araç Sırası</button>
+</div>
+
+<!-- =========== TAB: VARDİYA =========== -->
+<div class="tab-panel active" id="panelVardiya">
+
+  <div class="mod-toggle">
+    <button class="mod-btn active" id="btn1grup" onclick="setMod(1)">👤 Kendi Vardiyam</button>
+    <button class="mod-btn" id="btn4grup" onclick="setMod(4)">👥 4 Grubun Tamamı</button>
+  </div>
+
+  <button class="settings-toggle-btn" onclick="ayarlarToggle()">
+    <span>⚙️ Ayarlar — Grup İsimleri &amp; Referans Tarihleri</span>
+    <span class="chevron" id="ayarlarChevron">▴</span>
+  </button>
+
+  <div id="ayarlarPanel" class="ayarlar-panel">
+  <div class="ayarlar-inner">
+  <div class="card">
+    <div class="arac-section-title">🏷️ Grup İsimleri (opsiyonel)</div>
+    <div class="input-row">
+      <div><label>🟡 A Grubu</label><input type="text" id="isimA" placeholder="A Grubu" oninput="grupIsimGuncelle()"></div>
+      <div><label>🟣 B Grubu</label><input type="text" id="isimB" placeholder="B Grubu" oninput="grupIsimGuncelle()"></div>
+    </div>
+    <div style="height:12px"></div>
+    <div class="input-row">
+      <div><label>🔴 C Grubu</label><input type="text" id="isimC" placeholder="C Grubu" oninput="grupIsimGuncelle()"></div>
+      <div><label>🔵 D Grubu</label><input type="text" id="isimD" placeholder="D Grubu" oninput="grupIsimGuncelle()"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="input-row">
+      <div><label>Referans Başlangıç Tarihi</label><input type="date" id="refDate" value="2026-01-01" onchange="tumVerileriKaydet()"></div>
+      <div><label>Bugünün Tarihi</label><input type="date" id="todayDate" onchange="tumVerileriKaydet()"></div>
+    </div>
+    <div style="height:12px"></div>
+
+    <div class="input-row three">
+      <div>
+        <label>Referans Tarihte Kaçıncı Gün? (1-28)</label>
+        <input type="number" id="refGunNo" value="1" min="1" max="28" onchange="tumVerileriKaydet()">
+      </div>
+      <div>
+        <label>Hangi Grup Senin Grubun?</label>
+        <select id="benimGrup" onchange="tumVerileriKaydet()">
+          <option value="A">🟡 A Grubu</option>
+          <option value="B">🟣 B Grubu</option>
+          <option value="C">🔴 C Grubu</option>
+          <option value="D">🔵 D Grubu</option>
+        </select>
+      </div>
+      <div><label>Kaç Günlük Liste</label><input type="number" id="listDays" value="30" min="1" max="365" onchange="tumVerileriKaydet()"></div>
+    </div>
+    <p class="field-hint">1: 1. Blok'un 1. günü (A ve C göreve başlar) · 15: 2. Blok'un 1. günü (roller değişir) · 28: döngü sonu</p>
+
+    <button class="btn" onclick="hesapla()">📅 VARDİYAYI HESAPLA</button>
+  </div>
+  </div>
+  </div>
+
+  <div id="result"></div>
+</div>
+
+<!-- =========== TAB: ARAÇ SIRASI =========== -->
+<div class="tab-panel" id="panelArac">
+
+  <button class="settings-toggle-btn" onclick="aracAyarlarToggle()">
+    <span>⚙️ Ayarlar — Referans &amp; Ekip</span>
+    <span class="chevron" id="aracAyarlarChevron">▴</span>
+  </button>
+
+  <div id="aracAyarlarPanel" class="ayarlar-panel">
+  <div class="ayarlar-inner">
+  <!-- AYARLAR kartı -->
+  <div class="card" id="aracAyarlarCard">
+    <div class="arac-section-title">🚗 Araç Sırası Ayarları</div>
+
+    <div class="input-row" style="margin-bottom:12px">
+      <div>
+        <label>Vardiya Referans Tarihi</label>
+        <input type="date" id="aracRefDate" value="2026-01-01" onchange="tumVerileriKaydet()">
+      </div>
+      <div>
+        <label>Bugün</label>
+        <input type="date" id="aracBugun" onchange="tumVerileriKaydet()">
+      </div>
+    </div>
+
+    <div class="input-row" style="margin-bottom:12px">
+      <div>
+        <label>Hangi Grubun Görev Günlerine Göre?</label>
+        <select id="aracGrup" onchange="tumVerileriKaydet()">
+          <option value="A">🟡 A Grubu</option>
+          <option value="B">🟣 B Grubu</option>
+          <option value="C">🔴 C Grubu</option>
+          <option value="D">🔵 D Grubu</option>
+        </select>
+      </div>
+      <div>
+        <label>Referans Tarihte Kaçıncı Gün? (1-28)</label>
+        <input type="number" id="aracRefGunNo" value="1" min="1" max="28" onchange="tumVerileriKaydet()">
+      </div>
+    </div>
+
+    <div class="input-row" style="margin-bottom:12px">
+      <div>
+        <label>Listelenecek Görev Günü Sayısı</label>
+        <input type="number" id="aracListGun" value="30" min="5" max="180" onchange="tumVerileriKaydet()">
+      </div>
+      <div>
+        <label>İlk Sıra — Kimin arabası?</label>
+        <select id="ilkSiraSelect" onchange="tumVerileriKaydet()"><option value="0">1. kişi</option></select>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="arac-section-title">👥 Ekip Üyeleri (3–6 kişi)</div>
+    <div class="kisi-listesi" id="kisiListesi"></div>
+    <button class="ekle-btn" onclick="kisiEkle()">+ Kişi Ekle</button>
+
+    <button class="btn" onclick="aracHesapla()">🚗 ARAÇ SIRASINI HESAPLA</button>
+    <button class="btn secondary" onclick="aracKaydet()">💾 Ayarları Kaydet</button>
+    <button class="btn danger" onclick="aracSifirla()">🗑 Tüm Verileri Sıfırla</button>
+  </div>
+  </div>
+  </div>
+
+  <div id="aracResult"></div>
+</div>
+
+<!-- YERINE GEÇ MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>🔄 Yerine Kim Geçsin?</h3>
+    <p id="modalAciklama"></p>
+    <div class="modal-kisiler" id="modalKisiler"></div>
+    <button class="modal-iptal" onclick="modalKapat()">İptal</button>
+  </div>
+</div>
+
+<script>
+// ===================== 4 GRUP DÖNER SİSTEM =====================
+// Pair1 = {A,B} gündüz/gece bloğu, Pair2 = {C,D} diğer blok.
+// Her blok 14 gün sürer (7 görev günü), 28 günde 1 tam döngü tamamlanır.
+// d = 0 -> 1.Blok'un 1.günü: A ve C görevde (A gündüz, C gece), B ve D istirahatte.
+const CYCLE4 = 28;
+const GUNLER = ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+const KISI_RENKLER = ['#f59e0b','#3b82f6','#10b981','#e879f9','#fb7185','#34d399'];
+
+const TIP_ICON  = { gunduz:'☀️', gece:'🌙', izin:'😴' };
+const TIP_LABEL = { gunduz:'Gündüz', gece:'Gece', izin:'İstirahat' };
+const TIP_LABEL_KISA = { gunduz:'Gün', gece:'Gece', izin:'İst' };
+const GRUP_ISIM_DEFAULT = { A:'A Grubu', B:'B Grubu', C:'C Grubu', D:'D Grubu' };
+const GRUP_EMOJI = { A:'🟡', B:'🟣', C:'🔴', D:'🔵' };
+const GRUP_GC    = { A:'gc1', B:'gc2', C:'gc3', D:'gc4' };
+const GRUP_GT    = { A:'gc1-text', B:'gc2-text', C:'gc3-text', D:'gc4-text' };
+
+// Kullanıcının verdiği özel grup isimleri (boşsa varsayılan isim kullanılır)
+let grupIsimHam = { A:'', B:'', C:'', D:'' };
+function grupAdi(g) {
+  const ham = (grupIsimHam[g] || '').trim();
+  return ham ? ham : GRUP_ISIM_DEFAULT[g];
+}
+function grupIsimGuncelle() {
+  grupIsimHam.A = document.getElementById('isimA').value;
+  grupIsimHam.B = document.getElementById('isimB').value;
+  grupIsimHam.C = document.getElementById('isimC').value;
+  grupIsimHam.D = document.getElementById('isimD').value;
+  updateGrupSelectLabels();
+  tumVerileriKaydet();
+}
+function updateGrupSelectLabels() {
+  ['benimGrup','aracGrup'].forEach(id=>{
+    const sel = document.getElementById(id);
+    if(!sel) return;
+    Array.from(sel.options).forEach(opt=>{
+      const g = opt.value;
+      opt.textContent = `${GRUP_EMOJI[g]} ${grupAdi(g)}`;
+    });
+  });
+}
+
+function getGrupDurum(dPos) {
+  const d = ((dPos % CYCLE4) + CYCLE4) % CYCLE4;
+  const blockParity = Math.floor(d / 14) % 2; // 0: pair1 gündüz/pair2 gece, 1: tersi
+  const dayParity = d % 2;                    // 0: A/C çalışıyor, 1: B/D çalışıyor
+  const pair1WorkerIsA = dayParity === 0;
+  const pair2WorkerIsC = dayParity === 0;
+  const pair1Shift = blockParity === 0 ? 'gunduz' : 'gece';
+  const pair2Shift = blockParity === 0 ? 'gece' : 'gunduz';
+
+  const durum = {};
+  durum.A = { calisiyor: pair1WorkerIsA,  tip: pair1WorkerIsA ? pair1Shift : 'izin' };
+  durum.B = { calisiyor: !pair1WorkerIsA, tip: !pair1WorkerIsA ? pair1Shift : 'izin' };
+  durum.C = { calisiyor: pair2WorkerIsC,  tip: pair2WorkerIsC ? pair2Shift : 'izin' };
+  durum.D = { calisiyor: !pair2WorkerIsC, tip: !pair2WorkerIsC ? pair2Shift : 'izin' };
+  durum.d = d;
+  return durum;
+}
+
+function getDPos(refDate, refGunNo, targetDate) {
+  const diff = Math.round((targetDate - refDate) / 86400000);
+  return (refGunNo - 1) + diff;
+}
+
+// ===================== GERÇEK BUGÜN - KESİN ÇÖZÜM =====================
+const simdi = new Date();
+const GERCEK_BUGUN = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate());
+
+// ===================== VARDİYA =====================
+let mod = 1;
+let vardiyaGizleSon = null; // bu tarihe (dahil) kadar olan vardiya satırları gizlendi
+
+document.getElementById('todayDate').value = simdi.toISOString().split('T')[0];
+document.getElementById('aracBugun').value = simdi.toISOString().split('T')[0];
+
+// ===================== LOCAL STORAGE =====================
+const LS_KEY = 'vardiyaAracData';
+
+function tumVerileriKaydet() {
+  const vardiyaData = {
+    refDate: document.getElementById('refDate').value,
+    todayDate: document.getElementById('todayDate').value,
+    mod: mod,
+    refGunNo: document.getElementById('refGunNo').value,
+    benimGrup: document.getElementById('benimGrup').value,
+    listDays: document.getElementById('listDays').value,
+    grupIsimHam: grupIsimHam,
+    ayarlarAcikMi: ayarlarAcikMi,
+    vardiyaGizleSon: vardiyaGizleSon
+  };
+
+  const aracData = {
+    kisiler: kisiler,
+    musaitDegil: musaitDegil,
+    yerineGecme: yerineGecme,
+    ilkSira: parseInt(document.getElementById('ilkSiraSelect').value) || 0,
+    aracRefDate: document.getElementById('aracRefDate').value,
+    aracGrup: document.getElementById('aracGrup').value,
+    aracRefGunNo: document.getElementById('aracRefGunNo').value,
+    aracListGun: document.getElementById('aracListGun').value,
+    aracBugun: document.getElementById('aracBugun').value,
+    aracAyarlarAcikMi: aracAyarlarAcikMi,
+    aracGizleSon: aracGizleSon
+  };
+
+  const aktifTab = document.querySelector('.tab-panel.active').id === 'panelVardiya' ? 'vardiya' : 'arac';
+
+  const data = { ...vardiyaData, ...aracData, aktifTab: aktifTab };
+
+  localStorage.setItem(LS_KEY, JSON.stringify(data));
+}
+
+function tumVerileriYukle() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+
+    const data = JSON.parse(raw);
+
+    if (data.refDate) document.getElementById('refDate').value = data.refDate;
+    if (data.todayDate) document.getElementById('todayDate').value = data.todayDate;
+    if (data.mod !== undefined) setModSessiz(data.mod);
+    if (data.refGunNo) document.getElementById('refGunNo').value = data.refGunNo;
+    if (data.listDays) document.getElementById('listDays').value = data.listDays;
+    if (data.vardiyaGizleSon !== undefined) vardiyaGizleSon = data.vardiyaGizleSon;
+
+    if (data.grupIsimHam) {
+      grupIsimHam = data.grupIsimHam;
+      document.getElementById('isimA').value = grupIsimHam.A || '';
+      document.getElementById('isimB').value = grupIsimHam.B || '';
+      document.getElementById('isimC').value = grupIsimHam.C || '';
+      document.getElementById('isimD').value = grupIsimHam.D || '';
+      updateGrupSelectLabels();
+    }
+    // benimGrup/aracGrup değerleri, isim etiketleri güncellendikten SONRA atanmalı
+    if (data.benimGrup) document.getElementById('benimGrup').value = data.benimGrup;
+
+    if (data.kisiler) kisiler = data.kisiler;
+    if (data.musaitDegil) musaitDegil = data.musaitDegil;
+    if (data.yerineGecme) yerineGecme = data.yerineGecme;
+    if (data.ilkSira !== undefined) ilkSira = data.ilkSira;
+    if (data.aracRefDate) document.getElementById('aracRefDate').value = data.aracRefDate;
+    if (data.aracGrup) document.getElementById('aracGrup').value = data.aracGrup;
+    if (data.aracRefGunNo) document.getElementById('aracRefGunNo').value = data.aracRefGunNo;
+    if (data.aracListGun) document.getElementById('aracListGun').value = data.aracListGun;
+    if (data.aracBugun) document.getElementById('aracBugun').value = data.aracBugun;
+    if (data.aracGizleSon !== undefined) aracGizleSon = data.aracGizleSon;
+
+    if (data.ayarlarAcikMi !== undefined) {
+      ayarlarAcikMi = data.ayarlarAcikMi;
+      document.getElementById('ayarlarPanel').classList.toggle('kapali', !ayarlarAcikMi);
+      document.getElementById('ayarlarChevron').textContent = ayarlarAcikMi ? '▴' : '▾';
+    }
+    if (data.aracAyarlarAcikMi !== undefined) {
+      aracAyarlarAcikMi = data.aracAyarlarAcikMi;
+      document.getElementById('aracAyarlarPanel').classList.toggle('kapali', !aracAyarlarAcikMi);
+      document.getElementById('aracAyarlarChevron').textContent = aracAyarlarAcikMi ? '▴' : '▾';
+    }
+
+    if (data.aktifTab) switchTab(data.aktifTab);
+
+    renderKisiListesi();
+    ilkSiraGuncelle();
+    if (data.ilkSira !== undefined) document.getElementById('ilkSiraSelect').value = data.ilkSira;
+
+    return true;
+  } catch(e) {
+    console.error('Yükleme hatası:', e);
+    return false;
+  }
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+  document.getElementById('tab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+  tumVerileriKaydet();
+}
+
+function setModSessiz(m) {
+  mod = m;
+  document.getElementById('btn1grup').classList.toggle('active', m===1);
+  document.getElementById('btn4grup').classList.toggle('active', m===4);
+}
+
+function setMod(m) {
+  setModSessiz(m);
+  tumVerileriKaydet();
+  hesapla(false);
+}
+
+let ayarlarAcikMi = true;
+function ayarlarToggle() {
+  ayarlarAcikMi = !ayarlarAcikMi;
+  document.getElementById('ayarlarPanel').classList.toggle('kapali', !ayarlarAcikMi);
+  document.getElementById('ayarlarChevron').textContent = ayarlarAcikMi ? '▴' : '▾';
+  tumVerileriKaydet();
+}
+
+let aracAyarlarAcikMi = true;
+function aracAyarlarToggle() {
+  aracAyarlarAcikMi = !aracAyarlarAcikMi;
+  document.getElementById('aracAyarlarPanel').classList.toggle('kapali', !aracAyarlarAcikMi);
+  document.getElementById('aracAyarlarChevron').textContent = aracAyarlarAcikMi ? '▴' : '▾';
+  tumVerileriKaydet();
+}
+
+function parseDate(str) { const [y,m,d]=str.split('-').map(Number); return new Date(y,m-1,d); }
+function addDays(date,n) { const d=new Date(date); d.setDate(d.getDate()+n); return d; }
+function formatDate(d) { return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`; }
+function dateKey(d) { return d.toISOString().split('T')[0]; }
+
+// Saat dilimi kaymasından etkilenmeyen yerel tarih anahtarı (vardiya gizleme için)
+function yerelKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+// "Eskileri geri getir" butonu, son silmeden sonra 5 dakika görünür.
+// Zaman sadece bellekte tutulur: sayfa kapanıp açılınca buton da kaybolur.
+const GERI_SURE = 5 * 60 * 1000;
+let vardiyaGeriSon = 0;
+let aracGeriSon = 0;
+let vardiyaGeriYigin = []; // her kaydırmadan önceki gizleme tarihleri (son hareketi geri almak için)
+let aracGeriYigin = [];
+function geriSuresiBaslat(tur) {
+  if (tur === 'vardiya') vardiyaGeriSon = Date.now(); else aracGeriSon = Date.now();
+  setTimeout(() => {
+    const son = tur === 'vardiya' ? vardiyaGeriSon : aracGeriSon;
+    if (Date.now() - son >= GERI_SURE - 1000) {
+      if (tur === 'vardiya') vardiyaGeriYigin.length = 0; else aracGeriYigin.length = 0;
+      document.querySelectorAll(`[data-tur="${tur}"]`).forEach(b => b.remove());
+    }
+  }, GERI_SURE);
+}
+function vardiyaGizleBtn() {
+  return (vardiyaGeriYigin.length > 0 && Date.now() - vardiyaGeriSon < GERI_SURE)
+    ? `<button class="musait-btn" data-tur="vardiya" style="margin-left:8px" onclick="vardiyaGizlenenleriGetir()">↺ Son silineni geri getir</button>` : '';
+}
+const VARDIYA_IPUCU = `<div style="font-size:0.62rem;color:var(--muted);font-family:'Space Mono',monospace;margin:-4px 0 10px;opacity:0.75">Eski bir satırı sağa/sola kaydır → o satır ve üstündekiler kalkar</div>`;
+function vardiyaGizlenenleriGetir() {
+  if (vardiyaGeriYigin.length === 0) return;
+  vardiyaGizleSon = vardiyaGeriYigin.pop();
+  if (vardiyaGeriYigin.length > 0) geriSuresiBaslat('vardiya');
+  tumVerileriKaydet();
+  hesapla(false);
+}
+
+// Kişi adı ve "-e/-a" (yönelme) eki
+function kisiAdi(i) { return kisiler[i].isim || `Kişi ${i+1}`; }
+function yonelme(ad) {
+  const s = ad.toLocaleLowerCase('tr');
+  const unluler = 'aıoueiöü';
+  let son = '';
+  for (let i = s.length - 1; i >= 0; i--) { if (unluler.includes(s[i])) { son = s[i]; break; } }
+  const kalin = 'aıou'.includes(son);
+  const unluyleBitiyor = unluler.includes(s[s.length - 1]);
+  return `${ad}'${unluyleBitiyor ? 'y' : ''}${kalin ? 'a' : 'e'}`;
+}
+
+function hesapla(scrollEt) {
+  const refDate = parseDate(document.getElementById('refDate').value);
+  const todayD  = parseDate(document.getElementById('todayDate').value);
+  if (mod===1) hesaplaTek(refDate, todayD);
+  else hesapla4(refDate, todayD);
+  if (scrollEt !== false) document.getElementById('result').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function hesaplaTek(refDate, todayD) {
+  const refGunNo = parseInt(document.getElementById('refGunNo').value)||1;
+  const grup = document.getElementById('benimGrup').value;
+  const listDays = parseInt(document.getElementById('listDays').value)||30;
+
+  const todayDPos = getDPos(refDate, refGunNo, todayD);
+  const todayDurum = getGrupDurum(todayDPos)[grup];
+  const tip = todayDurum.tip;
+
+  let html = `<div class="card"><div class="list-title">📋 ${listDays} Günlük Vardiya Listesi — ${grupAdi(grup)}${vardiyaGizleBtn()}</div>${VARDIYA_IPUCU}<div class="vardiya-grid">`;
+  let gorunen = 0;
+  for (let i=0; i<5000 && gorunen<listDays; i++) {
+    const d=addDays(todayD,i);
+    if (vardiyaGizleSon && yerelKey(d) <= vardiyaGizleSon) continue;
+    gorunen++;
+    const dPos = getDPos(refDate, refGunNo, d);
+    const durum = getGrupDurum(dPos);
+    const tip2 = durum[grup].tip;
+
+    const tarihKarsilastir = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const isToday = tarihKarsilastir.getTime() === GERCEK_BUGUN.getTime();
+
+    html += `<div class="vardiya-row ${tip2} ${isToday?'bugun':''}" data-dk="${yerelKey(d)}" style="animation-delay:${Math.min(gorunen*12,300)}ms">
+      <span class="vr-date">${formatDate(d)} ${GUNLER[d.getDay()]}</span>
+      <span class="badge ${tip2}">${TIP_ICON[tip2]} ${TIP_LABEL[tip2]}</span>
+      <span class="vr-day">${isToday?'<span class="bugun-tag">🔴 BUGÜN</span>':`${durum.d+1}/${CYCLE4}`}</span></div>`;
+  }
+  html += `</div></div>`;
+  document.getElementById('result').innerHTML = html;
+}
+
+function hesapla4(refDate, todayD) {
+  const refGunNo = parseInt(document.getElementById('refGunNo').value)||1;
+  const benim = document.getElementById('benimGrup').value;
+  const listDays = parseInt(document.getElementById('listDays').value)||30;
+  const gruplar = ['A','B','C','D'];
+
+  let html=`<div class="card"><div class="list-title">📋 ${listDays} Günlük Vardiya Listesi${vardiyaGizleBtn()}</div>${VARDIYA_IPUCU}
+    <div class="vh"><span>Tarih</span>${gruplar.map(g=>`<span style="color:var(--${GRUP_GC[g].replace('gc','g')})">${GRUP_EMOJI[g]} ${grupAdi(g)}${g===benim?' ★':''}</span>`).join('')}</div>
+    <div class="vardiya-grid">`;
+
+  let gorunen = 0;
+  for(let i=0; i<5000 && gorunen<listDays; i++){
+    const d=addDays(todayD,i);
+    if (vardiyaGizleSon && yerelKey(d) <= vardiyaGizleSon) continue;
+    gorunen++;
+    const tarihKarsilastir = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const isToday = tarihKarsilastir.getTime() === GERCEK_BUGUN.getTime();
+
+    const dPos = getDPos(refDate, refGunNo, d);
+    const durum = getGrupDurum(dPos);
+
+    html+=`<div class="vardiya-row-4 ${isToday?'bugun':''}" data-dk="${yerelKey(d)}" style="animation-delay:${Math.min(gorunen*10,300)}ms">
+      <span class="vr-date">${formatDate(d)} ${GUNLER[d.getDay()]}${isToday?' <span class="bugun-tag">🔴 BUGÜN</span>':''}</span>
+      ${gruplar.map(g=>{const tip=durum[g].tip;return`<span class="badge ${tip}${g===benim?' benim-badge':''}">${TIP_ICON[tip]} ${TIP_LABEL_KISA[tip]}</span>`;}).join('')}</div>`;
+  }
+  html+=`</div></div>`;
+  document.getElementById('result').innerHTML=html;
+}
+
+// ===================== ARAÇ SIRASI =====================
+let kisiler = [];
+let musaitDegil = {};
+let yerineGecme = {};
+let ilkSira = 0;
+let aracGizleSon = null; // bu tarihe (dahil) kadar olan satırlar kaydırılıp gizlendi
+
+function kisiEkle(isim) {
+  if (kisiler.length >= 6) return alert('Maksimum 6 kişi eklenebilir.');
+  kisiler.push({ isim: isim || '', renk: KISI_RENKLER[kisiler.length] });
+  renderKisiListesi();
+  ilkSiraGuncelle();
+  tumVerileriKaydet();
+}
+
+function kisiSil(i) {
+  kisiler.splice(i, 1);
+  kisiler.forEach((k,idx) => k.renk = KISI_RENKLER[idx]);
+  renderKisiListesi();
+  ilkSiraGuncelle();
+  tumVerileriKaydet();
+}
+
+function renderKisiListesi() {
+  const container = document.getElementById('kisiListesi');
+  container.innerHTML = '';
+  kisiler.forEach((k, i) => {
+    const div = document.createElement('div');
+    div.className = 'kisi-satir';
+    div.innerHTML = `
+      <input type="text" value="${k.isim}" placeholder="Kişi ${i+1} adı"
+        oninput="kisiler[${i}].isim=this.value; ilkSiraGuncelle(); tumVerileriKaydet()"
+        style="border-left: 3px solid ${k.renk}">
+      <button class="sil-btn" onclick="kisiSil(${i})">✕</button>`;
+    container.appendChild(div);
+  });
+}
+
+function ilkSiraGuncelle() {
+  const sel = document.getElementById('ilkSiraSelect');
+  const prev = sel.value;
+  sel.innerHTML = kisiler.map((k,i)=>`<option value="${i}">${k.isim||`Kişi ${i+1}`}</option>`).join('');
+  sel.value = (parseInt(prev) < kisiler.length) ? prev : 0;
+  ilkSira = parseInt(sel.value)||0;
+}
+
+// Seçilen grubun GÖREVDE olduğu (gündüz veya gece) günleri sırayla döndürür
+// Gizlenen eski günler de hesaba katılır (sıra bozulmasın), ama ekranda listGun kadar görünen satır olur
+function getCalismaDays(refDate, refGunNo, grup, listGun, aracBugun, gizleSon) {
+  const days = [];
+  let gorunen = 0;
+  for (let i = 0; i < 3000 && gorunen < listGun; i++) {
+    const d = addDays(aracBugun, i);
+    const dPos = getDPos(refDate, refGunNo, d);
+    const durum = getGrupDurum(dPos)[grup];
+    if (durum.calisiyor) {
+      days.push({ date: d, tip: durum.tip });
+      if (!gizleSon || dateKey(d) > gizleSon) gorunen++;
+    }
+  }
+  return days;
+}
+
+function aracHesapla(scrollEt) {
+  if (kisiler.length < 2) return alert('En az 2 kişi ekleyin.');
+  ilkSira = parseInt(document.getElementById('ilkSiraSelect').value)||0;
+
+  const refDate = parseDate(document.getElementById('aracRefDate').value);
+  const bugun   = parseDate(document.getElementById('aracBugun').value);
+  const grup    = document.getElementById('aracGrup').value;
+  const refGunNo= parseInt(document.getElementById('aracRefGunNo').value)||1;
+  const listGun = parseInt(document.getElementById('aracListGun').value)||30;
+
+  const calismaDays = getCalismaDays(refDate, refGunNo, grup, listGun, bugun, aracGizleSon);
+  const n = kisiler.length;
+
+  const borclar = Array.from({length:n}, () => new Array(n).fill(0));
+  const tasimaSayisi = new Array(n).fill(0);
+  const rows = [];
+  let siraIdx = ilkSira;
+
+  calismaDays.forEach(({ date, tip }) => {
+    const tarihKarsilastir = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const isToday = tarihKarsilastir.getTime() === GERCEK_BUGUN.getTime();
+
+    const asilKisi = siraIdx % n;
+
+    let fiiliKisi = asilKisi;
+    let borcNot = null;
+
+    if (musaitDegil[dateKey(date)]) {
+      if (yerineGecme[dateKey(date)] !== undefined) {
+        fiiliKisi = yerineGecme[dateKey(date)];
+        borclar[asilKisi][fiiliKisi]++;
+        borcNot = { tip: 'yerine', asil: asilKisi, fiili: fiiliKisi };
+      } else {
+        fiiliKisi = -1;
+        borcNot = { tip: 'bekleniyor', asil: asilKisi };
+      }
+    } else {
+      let enBorcluKisi = -1;
+      let maxBorc = 0;
+      for (let x = 0; x < n; x++) {
+        if (x === asilKisi) continue;
+        if (borclar[x][asilKisi] > maxBorc) {
+          maxBorc = borclar[x][asilKisi];
+          enBorcluKisi = x;
+        }
+      }
+
+      if (enBorcluKisi >= 0) {
+        if (musaitDegil[dateKey(date) + '_' + enBorcluKisi]) {
+          fiiliKisi = asilKisi;
+          borcNot = { tip: 'borc_otelendi', asil: asilKisi, borclu: enBorcluKisi };
+        } else {
+          fiiliKisi = enBorcluKisi;
+          borclar[enBorcluKisi][asilKisi]--;
+          if (borclar[enBorcluKisi][asilKisi] < 0) borclar[enBorcluKisi][asilKisi] = 0;
+          borcNot = { tip: 'telafi', asil: asilKisi, fiili: fiiliKisi };
+        }
+      }
+    }
+
+    const gorunur = !aracGizleSon || dateKey(date) > aracGizleSon;
+    if (gorunur) {
+      if (fiiliKisi >= 0) tasimaSayisi[fiiliKisi]++;
+      rows.push({ date, tip, isToday, asilKisi, fiiliKisi, borcNot });
+    }
+    siraIdx++;
+  });
+
+  const borcOzet = [];
+  for (let b = 0; b < n; b++)
+    for (let a = 0; a < n; a++)
+      if (borclar[b][a] > 0) borcOzet.push({ borclu: b, alacakli: a, miktar: borclar[b][a] });
+
+  renderAracResult(rows, borcOzet, tasimaSayisi);
+  if (scrollEt !== false) document.getElementById('aracResult').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function renderAracResult(rows, borcOzet, tasimaSayisi) {
+  const n = kisiler.length;
+
+  const netBorc = new Array(n).fill(0);
+  borcOzet.forEach(({borclu, alacakli, miktar}) => {
+    netBorc[borclu]  += miktar;
+    netBorc[alacakli] -= miktar;
+  });
+
+  let statsHtml = `<div class="stats-grid">`;
+  kisiler.forEach((k,i) => {
+    const b = netBorc[i];
+    const cls = b > 0 ? 'negatif' : b < 0 ? 'pozitif' : 'sifir';
+    const label = b > 0 ? `${b} gün borçlu` : b < 0 ? `${Math.abs(b)} gün alacaklı` : 'eşit ✓';
+    statsHtml += `<div class="stat-card">
+      <div class="stat-name" style="color:${k.renk}">${k.isim||`Kişi ${i+1}`}</div>
+      <div class="stat-val ${cls}">${tasimaSayisi[i]}</div>
+      <div style="font-size:0.62rem;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px">${label}</div>
+    </div>`;
+  });
+  statsHtml += `</div>`;
+
+  let borcHtml = `<div class="borc-panel"><div class="borc-title">⚖️ Borç / Alacak Durumu</div>`;
+  if (borcOzet.length === 0) {
+    borcHtml += `<div class="borc-sifir">✅ Herkes eşit — borç yok!</div>`;
+  } else {
+    borcOzet.forEach(({borclu, alacakli, miktar}) => {
+      borcHtml += `<div class="borc-satir">
+        <span>
+          <span class="borc-isim" style="color:${kisiler[borclu].renk}">${kisiler[borclu].isim||`Kişi ${borclu+1}`}</span>
+          <span style="color:var(--muted);font-size:0.72rem;font-family:'Space Mono',monospace"> → </span>
+          <span class="borc-isim" style="color:${kisiler[alacakli].renk}">${kisiler[alacakli].isim||`Kişi ${alacakli+1}`}</span>
+          <span style="color:var(--muted);font-size:0.65rem;font-family:'Space Mono',monospace">'a borçlu</span>
+        </span>
+        <span class="borc-miktar" style="color:#fb7185">${miktar} gün</span>
+      </div>`;
+    });
+  }
+  borcHtml += `</div>`;
+
+  let listHtml = `<div class="card"><div class="list-title">🚗 Araç Sırası Listesi
+      ${(aracGeriYigin.length > 0 && Date.now() - aracGeriSon < GERI_SURE) ? `<button class="musait-btn" data-tur="arac" style="margin-left:8px" onclick="gizlenenleriGetir()">↺ Son silineni geri getir</button>` : ''}</div>
+    <div style="font-size:0.62rem;color:var(--muted);font-family:'Space Mono',monospace;margin:-4px 0 10px;opacity:0.75">Eski bir satırı sağa/sola kaydır → o satır ve üstündekiler kalkar</div>
+    <div class="vardiya-grid">`;
+
+  rows.forEach(({ date, tip, isToday, asilKisi, fiiliKisi, borcNot }, rowIdx) => {
+    let kisiHtml = '';
+
+    if (fiiliKisi === -1) {
+      kisiHtml = `<span style="color:#fb7185;font-size:0.72rem;font-family:'Space Mono',monospace">? Seçilmedi</span>`;
+    } else {
+      const k = kisiler[fiiliKisi];
+      let chip = '';
+      if (borcNot) {
+        if (borcNot.tip === 'borc_otelendi') {
+          chip = `<span class="info-chip" style="background:rgba(100,116,139,0.15);color:var(--muted);border:1px solid rgba(100,116,139,0.3)">borç ötelendi</span>`;
+        }
+      }
+      const silik = (i) => `<span style="color:${kisiler[i].renk};opacity:0.4;font-weight:400">${kisiAdi(i)}</span>`;
+      const canli = (i) => `<span style="color:${kisiler[i].renk};font-weight:800">${kisiAdi(i)}</span>`;
+      const silikYon = (i) => `<span style="color:${kisiler[i].renk};opacity:0.4;font-weight:400">${yonelme(kisiAdi(i))}</span>`;
+      const soluk = 'color:var(--muted);font-weight:400;font-size:0.72rem';
+
+      if (borcNot && borcNot.tip === 'yerine') {
+        // A yerine B alıyor  (A silik, B belirgin)
+        kisiHtml = `<span class="arac-kisi" style="gap:5px;flex-wrap:wrap">
+          <span class="dot" style="background:${k.renk}"></span>
+          ${silik(asilKisi)} <span style="${soluk}">yerine</span> ${canli(fiiliKisi)} <span style="${soluk}">alıyor</span></span>`;
+      } else if (borcNot && borcNot.tip === 'telafi') {
+        // A B'ye borcunu ödüyor  (A belirgin, B silik)
+        kisiHtml = `<span class="arac-kisi" style="gap:5px;flex-wrap:wrap">
+          <span class="dot" style="background:${k.renk}"></span>
+          ${canli(fiiliKisi)} ${silikYon(asilKisi)} <span style="${soluk}">borcunu ödüyor</span></span>`;
+      } else {
+        kisiHtml = `<span class="arac-kisi" style="color:${k.renk};gap:5px;flex-wrap:wrap">
+          <span class="dot" style="background:${k.renk}"></span>
+          ${k.isim||`Kişi ${fiiliKisi+1}`}
+          ${chip}</span>`;
+      }
+    }
+
+
+    const asilNot = '';
+
+    const bugunVurgu = isToday ? ' <span class="bugun-tag">🔴 BUGÜN</span>' : '';
+
+    listHtml += `<div class="arac-row ${isToday?'bugun-arac':''}" data-dk="${dateKey(date)}" onclick="modalAc('${dateKey(date)}', ${asilKisi})" style="animation-delay:${Math.min(rowIdx*10,300)}ms">
+      <span class="arac-date">${formatDate(date)} ${GUNLER[date.getDay()]}${bugunVurgu}</span>
+      <span class="badge ${tip}" style="font-size:0.6rem">${tip==='gunduz'?'☀️ Gündüz':'🌙 Gece'}</span>
+      <span style="display:flex;flex-direction:column;gap:2px">${kisiHtml}${asilNot}</span>
+    </div>`;
+  });
+
+  listHtml += `</div></div>`;
+
+  document.getElementById('aracResult').innerHTML = statsHtml + borcHtml + listHtml;
+}
+
+function modalAc(dk, asilKisi) {
+  const asil = kisiler[asilKisi];
+  document.getElementById('modalAciklama').textContent =
+    `${asil?.isim||`Kişi ${asilKisi+1}`} yerine kimin arabası gitsin?`;
+  const container = document.getElementById('modalKisiler');
+  container.innerHTML = '';
+  kisiler.forEach((k,i) => {
+    if (i === asilKisi) return;
+    const btn = document.createElement('button');
+    btn.className = 'modal-kisi-btn';
+    btn.innerHTML = `<span style="width:12px;height:12px;border-radius:50%;background:${k.renk};display:inline-block;flex-shrink:0"></span> ${k.isim||`Kişi ${i+1}`}`;
+    btn.onclick = () => { musaitDegil[dk] = true; yerineGecme[dk] = i; modalKapat(); tumVerileriKaydet(); aracHesapla(false); };
+    container.appendChild(btn);
+  });
+  if (musaitDegil[dk]) {
+    const geri = document.createElement('button');
+    geri.className = 'modal-kisi-btn';
+    geri.innerHTML = '↩ Değişikliği geri al';
+    geri.onclick = () => { delete musaitDegil[dk]; delete yerineGecme[dk]; modalKapat(); tumVerileriKaydet(); aracHesapla(false); };
+    container.appendChild(geri);
+  }
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function modalKapat() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) modalKapat();
+});
+
+function gizlenenleriGetir() {
+  if (aracGeriYigin.length === 0) return;
+  aracGizleSon = aracGeriYigin.pop();
+  if (aracGeriYigin.length > 0) geriSuresiBaslat('arac');
+  tumVerileriKaydet();
+  aracHesapla(false);
+}
+
+// Satırı sağa/sola kaydırınca o satır ve üstündeki eski satırlar gizlenir, sona yeni satır eklenir
+function kaydirmaKur(cont, satirSecici, gizle) {
+  let satir = null, x0 = 0, y0 = 0, dx = 0, surukle = false, pid = null;
+  let sonSurukle = 0;
+
+  cont.addEventListener('pointerdown', e => {
+    const r = e.target.closest(satirSecici);
+    if (!r) return;
+    satir = r; x0 = e.clientX; y0 = e.clientY; dx = 0; surukle = false; pid = e.pointerId;
+  });
+
+  cont.addEventListener('pointermove', e => {
+    if (!satir || e.pointerId !== pid) return;
+    dx = e.clientX - x0;
+    const dy = e.clientY - y0;
+    if (!surukle && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      surukle = true;
+      try { satir.setPointerCapture(pid); } catch(_) {}
+      satir.style.animation = 'none';
+      satir.style.transition = 'none';
+    }
+    if (surukle) {
+      satir.style.transform = `translateX(${dx}px)`;
+      satir.style.opacity = String(1 - Math.min(Math.abs(dx) / 300, 0.7));
+    }
+  });
+
+  const bitir = e => {
+    if (!satir || e.pointerId !== pid) return;
+    const r = satir; satir = null;
+    if (!surukle) return;
+    sonSurukle = Date.now();
+    r.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+    if (Math.abs(dx) > 90) {
+      r.style.transform = `translateX(${dx > 0 ? 500 : -500}px)`;
+      r.style.opacity = '0';
+      const dk = r.dataset.dk;
+      setTimeout(() => gizle(dk), 200);
+    } else {
+      r.style.transform = '';
+      r.style.opacity = '';
+      setTimeout(() => { r.style.transition = ''; r.style.animation = ''; }, 220);
+    }
+  };
+  cont.addEventListener('pointerup', bitir);
+  cont.addEventListener('pointercancel', bitir);
+
+  // Kaydırmadan sonra yanlışlıkla düzenleme ekranı açılmasın
+  cont.addEventListener('click', e => {
+    if (Date.now() - sonSurukle < 400) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+}
+
+// Araç sırası listesi
+kaydirmaKur(document.getElementById('aracResult'), '.arac-row', dk => {
+  aracGeriYigin.push(aracGizleSon); aracGizleSon = dk; geriSuresiBaslat('arac'); tumVerileriKaydet(); aracHesapla(false);
+});
+// Vardiya listesi (Kendi Vardiyam + 4 Grubun Tamamı)
+kaydirmaKur(document.getElementById('result'), '.vardiya-row, .vardiya-row-4', dk => {
+  vardiyaGeriYigin.push(vardiyaGizleSon); vardiyaGizleSon = dk; geriSuresiBaslat('vardiya'); tumVerileriKaydet(); hesapla(false);
+});
+
+function aracKaydet() {
+  tumVerileriKaydet();
+  const btn = event.target;
+  const orig = btn.textContent;
+  btn.textContent = '✅ Kaydedildi!';
+  setTimeout(() => btn.textContent = orig, 1500);
+}
+
+function aracSifirla() {
+  if (!confirm('Tüm araç sırası verileri silinecek. Emin misiniz?')) return;
+  localStorage.removeItem(LS_KEY);
+  kisiler=[]; musaitDegil={}; yerineGecme={}; ilkSira=0; aracGizleSon=null; aracGeriYigin.length=0;
+  renderKisiListesi();
+  ilkSiraGuncelle();
+  document.getElementById('aracResult').innerHTML='';
+  ['Ali','Ayşe','Mehmet'].forEach(isim => kisiEkle(isim));
+}
+
+// ===================== BAŞLANGIÇ =====================
+const yuklandi = tumVerileriYukle();
+if (!yuklandi || kisiler.length === 0) {
+  ['Ali','Ayşe','Mehmet'].forEach(isim => kisiEkle(isim));
+} else {
+  renderKisiListesi();
+  ilkSiraGuncelle();
+  document.getElementById('ilkSiraSelect').value = ilkSira;
+}
+hesapla(false);
+if (kisiler.length >= 2) aracHesapla(false);
+</script>
+</body>
+</html>
