@@ -1,3 +1,26 @@
+import sys, os, math, wave, struct
+if 'android' in sys.argv:
+    R='android/app/src/main/res/'
+    def yaz(p,t):
+        os.makedirs(os.path.dirname(R+p),exist_ok=True); open(R+p,'w').write(t)
+    def vek(boy,vp,yollar):
+        return f'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="{boy}dp" android:height="{boy}dp" android:viewportWidth="{vp}" android:viewportHeight="{vp}">{yollar}</vector>'
+    def yol(d,renk,ek=''): return f'<path android:fillColor="{renk}" android:pathData="{d}" {ek}/>'
+    kalkan='M54,26L78,35V54C78,68 68,78 54,84C40,78 30,68 30,54V35Z'
+    yildiz='M54,39L58,49L69,50L61,57L63,68L54,62L45,68L47,57L39,50L50,49Z'
+    yaz('drawable/ic_bg.xml',vek(108,108,yol('M0,0H108V108H0Z','#0B2A5B')))
+    yaz('drawable/ic_fg.xml',vek(108,108,yol(kalkan,'#D4A017')+yol(yildiz,'#0B2A5B')))
+    yaz('drawable/ic_stat_vardiya.xml',vek(24,24,yol('M12,2L21,5V12C21,17 17,20 12,22C7,20 3,17 3,12V5ZM12,7L13.5,10.5L17,11L14.5,13.5L15,17L12,15L9,17L9.5,13.5L7,11L10.5,10.5Z','#FFFFFF','android:fillType="evenOdd"')))
+    for ad in ('ic_launcher','ic_launcher_round'):
+        yaz(f'mipmap-anydpi-v26/{ad}.xml','<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bg"/><foreground android:drawable="@drawable/ic_fg"/></adaptive-icon>')
+    os.makedirs(R+'raw',exist_ok=True)
+    w=wave.open(R+'raw/siren.wav','wb'); w.setparams((1,2,16000,0,'NONE',''))
+    faz=0; veri=bytearray()
+    for i in range(16000*25):
+        faz+=2*math.pi*(950 if (i//8000)%2 else 700)/16000
+        veri+=struct.pack('<h',int(26000*math.sin(faz)))
+    w.writeframes(bytes(veri)); w.close()
+    sys.exit()
 import glob
 src='index.html'
 s=open(src).read()
@@ -32,8 +55,6 @@ rep("<h1>🏭 Vardiya Takip</h1>","""<svg class="polis" viewBox="0 0 360 120" ro
 <h1>Vardiya Takip</h1>""")
 rep("<!-- ANA SEKMELER -->","""<div class="ust-ayar">
   <button class="mod-btn" id="temaBtn" onclick="temaDegistir()"></button>
-  <button class="mod-btn" id="bildirimBtn" onclick="bildirimAcKapat()"></button>
-  <input type="time" id="bildirimSaat" aria-label="Bildirim saati" onchange="bildirimAyarKaydet()">
 </div>
 
 <!-- ANA SEKMELER -->""")
@@ -60,53 +81,64 @@ function temaDegistir() {
 }
 temaUygula(localStorage.getItem('tema') || 'koyu');
 
-// ===================== BİLDİRİM =====================
-let bildirim = JSON.parse(localStorage.getItem('bildirim') || '{"acik":false,"saat":"20:00"}');
+// ===================== ALARM =====================
+const VARSAYILAN = { gBas:'07:00', gBit:'19:00', nBas:'19:00', nBit:'07:00', vardiyaAcik:false, vardiyaOnce:2, vardiyaSes:'v-alarm', aracAcik:false, aracOnce:1, aracSes:'v-ses' };
+let alarm = { ...VARSAYILAN, ...JSON.parse(localStorage.getItem('alarm') || '{}') };
+const ALANLAR = ['gBas','gBit','nBas','nBit','vardiyaOnce','vardiyaSes','aracOnce','aracSes'];
 let bildirimZaman = null;
 const LN = () => window.Capacitor?.Plugins?.LocalNotifications;
-function bildirimEkran() {
-  document.getElementById('bildirimBtn').textContent = bildirim.acik ? '🔔 Bildirim açık' : '🔕 Bildirim kapalı';
-  document.getElementById('bildirimSaat').value = bildirim.saat;
+function alarmEkran() {
+  ALANLAR.forEach(k => document.getElementById(k).value = alarm[k]);
+  ['vardiya','arac'].forEach(k => {
+    const b = document.getElementById(k+'Acik');
+    b.textContent = alarm[k+'Acik'] ? '🔔 Açık' : '🔕 Kapalı';
+    b.classList.toggle('active', alarm[k+'Acik']);
+  });
 }
-function bildirimAyarKaydet() {
-  bildirim.saat = document.getElementById('bildirimSaat').value || '20:00';
-  localStorage.setItem('bildirim', JSON.stringify(bildirim));
-  bildirimEkran(); window.bildirimKur();
+function alarmKaydet() {
+  ALANLAR.forEach(k => { const v = document.getElementById(k).value; alarm[k] = v === '' ? VARSAYILAN[k] : v; });
+  localStorage.setItem('alarm', JSON.stringify(alarm));
+  alarmEkran(); window.bildirimKur();
 }
-async function bildirimAcKapat() {
-  if (!bildirim.acik) {
-    if (!LN()) return alert('Bildirim yalnızca APK uygulamasında çalışır.');
-    const izin = await LN().requestPermissions();
-    if (izin.display !== 'granted') return alert('Telefon ayarlarından bildirim izni verin.');
+async function alarmAcKapat(k) {
+  if (!alarm[k+'Acik']) {
+    if (!LN()) return alert('Alarm yalnızca APK uygulamasında çalışır.');
+    if ((await LN().requestPermissions()).display !== 'granted') return alert('Telefon ayarlarından bildirim izni verin.');
   }
-  bildirim.acik = !bildirim.acik;
-  bildirimAyarKaydet();
+  alarm[k+'Acik'] = !alarm[k+'Acik'];
+  alarmKaydet();
 }
 async function bildirimPlanla() {
   if (!LN()) return;
+  await LN().createChannel({ id:'v-ses', name:'Bildirim sesi', importance:4, visibility:1, vibration:true });
+  await LN().createChannel({ id:'v-alarm', name:'Alarm', importance:5, visibility:1, vibration:true, sound:'siren.wav' });
+  await LN().createChannel({ id:'v-sessiz', name:'Sessiz', importance:2, visibility:1 });
   const eski = await LN().getPending();
   if (eski.notifications.length) await LN().cancel({ notifications: eski.notifications });
-  if (!bildirim.acik) return;
+  if (!alarm.vardiyaAcik && !alarm.aracAcik) return;
   const refDate = parseDate(document.getElementById('refDate').value);
   const refGunNo = parseInt(document.getElementById('refGunNo').value) || 1;
   const grup = document.getElementById('benimGrup').value;
   const arac = kisiler.length >= 2 ? aracHesapla(false, 1500) : [];
-  const [sa, dk] = bildirim.saat.split(':').map(Number);
   const simdiki = new Date();
   const bugun = new Date(simdiki.getFullYear(), simdiki.getMonth(), simdiki.getDate());
   const liste = [];
+  const aralik = tip => tip === 'gunduz' ? `${alarm.gBas}–${alarm.gBit}` : `${alarm.nBas}–${alarm.nBit}`;
+  const ekle = (id, k, gun, tip, title, body) => {
+    const [sa, dk] = (tip === 'gunduz' ? alarm.gBas : alarm.nBas).split(':').map(Number);
+    const at = new Date(gun); at.setHours(sa, dk, 0, 0);
+    at.setTime(at.getTime() - Number(alarm[k+'Once']) * 3600000);
+    if (at > simdiki) liste.push({ id, title, body, channelId: alarm[k+'Ses'], smallIcon:'ic_stat_vardiya', schedule:{ at, allowWhileIdle:true } });
+  };
   for (let i = 0; i <= 60; i++) {
-    const gun = addDays(bugun, i + 1);
+    const gun = addDays(bugun, i);
     const tip = getGrupDurum(getDPos(refDate, refGunNo, gun))[grup].tip;
-    const zaman = addDays(bugun, i); zaman.setHours(sa, dk, 0, 0);
-    if (tip === 'izin' || zaman <= simdiki) continue;
     const satir = arac.find(r => yerelKey(r.date) === yerelKey(gun));
-    liste.push({
-      id: i + 1,
-      title: `Yarın ${TIP_LABEL[tip].toLocaleLowerCase('tr')} nöbeti ${TIP_ICON[tip]}`,
-      body: satir ? `🚗 Araç sırası: ${satir.fiiliKisi >= 0 ? kisiAdi(satir.fiiliKisi) : 'seçilmedi'}` : formatDate(gun),
-      schedule: { at: zaman, allowWhileIdle: true }
-    });
+    const surucu = satir ? (satir.fiiliKisi >= 0 ? kisiAdi(satir.fiiliKisi) : 'seçilmedi') : null;
+    if (alarm.vardiyaAcik && tip !== 'izin')
+      ekle(i*2+1, 'vardiya', gun, tip, `${TIP_ICON[tip]} ${TIP_LABEL[tip]} nöbeti ${aralik(tip)}`, surucu ? `🚗 Araç sırası: ${surucu}` : formatDate(gun));
+    if (alarm.aracAcik && satir)
+      ekle(i*2+2, 'arac', gun, satir.tip, `🚗 Araç sırası: ${surucu}`, `${formatDate(gun)} · ${TIP_LABEL[satir.tip]} ${aralik(satir.tip)}`);
   }
   if (liste.length) await LN().schedule({ notifications: liste });
 }
@@ -114,7 +146,11 @@ window.bildirimKur = () => {
   clearTimeout(bildirimZaman);
   bildirimZaman = setTimeout(() => bildirimPlanla().catch(e => console.error(e)), 800);
 };
-bildirimEkran();
+alarmEkran();
 window.bildirimKur();
 </script>""")
+rep('<!-- YERINE GEÇ MODAL -->', '<div class="tab-panel" id="panelAlarm">\n  <div class="card"><div class="arac-section-title">🕒 Görev Saatleri</div>\n  <div class="input-row"><div><label>Gündüz başlangıç</label><input type="time" id="gBas" onchange="alarmKaydet()"></div><div><label>Gündüz bitiş</label><input type="time" id="gBit" onchange="alarmKaydet()"></div><div><label>Gece başlangıç</label><input type="time" id="nBas" onchange="alarmKaydet()"></div><div><label>Gece bitiş</label><input type="time" id="nBit" onchange="alarmKaydet()"></div></div></div>\n  <div class="card"><div class="arac-section-title">📅 Vardiya Alarmı</div>\n    <button class="mod-btn" id="vardiyaAcik" style="width:100%;margin-bottom:12px" onclick="alarmAcKapat(\'vardiya\')"></button>\n    <div class="input-row"><div><label>Görevden kaç saat önce</label><input type="number" id="vardiyaOnce" min="0" max="24" step="0.5" onchange="alarmKaydet()"></div>\n    <div><label>Bildirim tipi</label><select id="vardiyaSes" onchange="alarmKaydet()"><option value="v-ses">🔔 Sadece bildirim sesi</option><option value="v-alarm">🚨 Alarm (uzun siren)</option><option value="v-sessiz">🔇 Sessiz</option></select></div></div>\n  </div>\n  <div class="card"><div class="arac-section-title">🚗 Araç Sırası Alarmı</div>\n    <button class="mod-btn" id="aracAcik" style="width:100%;margin-bottom:12px" onclick="alarmAcKapat(\'arac\')"></button>\n    <div class="input-row"><div><label>Görevden kaç saat önce</label><input type="number" id="aracOnce" min="0" max="24" step="0.5" onchange="alarmKaydet()"></div>\n    <div><label>Bildirim tipi</label><select id="aracSes" onchange="alarmKaydet()"><option value="v-ses">🔔 Sadece bildirim sesi</option><option value="v-alarm">🚨 Alarm (uzun siren)</option><option value="v-sessiz">🔇 Sessiz</option></select></div></div>\n  </div>\n</div>\n\n<!-- YERINE GEÇ MODAL -->')
+rep('🚗 Araç Sırası</button>', """🚗 Araç Sırası</button>
+  <button class="nav-tab" id="tabAlarm" onclick="switchTab('alarm')">⏰ Alarm</button>""")
+rep("document.querySelector('.tab-panel.active').id === 'panelVardiya' ? 'vardiya' : 'arac'", "document.querySelector('.tab-panel.active').id.slice(5).toLowerCase()")
 open('www/index.html','w').write(s)

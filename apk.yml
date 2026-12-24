@@ -1,0 +1,45 @@
+name: APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Sabit imza anahtari (guncellemede veriler silinmesin)
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add debug.keystore
+            git commit -m "imza anahtari"
+            git push
+          fi
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+      - name: Android projesi
+        run: |
+          mkdir www && python3 yama.py
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7 @capacitor/local-notifications@7
+          npm install -D @capacitor/cli@7
+          echo '{"appId":"com.vardiya.takip","appName":"Vardiya Takip","webDir":"www","plugins":{"LocalNotifications":{"smallIcon":"ic_stat_vardiya","iconColor":"#1d4ed8"}}}' > capacitor.config.json
+          npx cap add android
+          python3 yama.py android
+          sed -i 's|</manifest>|<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/></manifest>|' android/app/src/main/AndroidManifest.xml
+      - name: APK derle
+        run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VardiyaTakip-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
