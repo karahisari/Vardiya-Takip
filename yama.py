@@ -13,6 +13,10 @@ if 'android' in sys.argv:
     yaz('drawable/ic_stat_vardiya.xml',vek(24,24,yol('M12,2L21,5V12C21,17 17,20 12,22C7,20 3,17 3,12V5ZM12,7L13.5,10.5L17,11L14.5,13.5L15,17L12,15L9,17L9.5,13.5L7,11L10.5,10.5Z','#FFFFFF','android:fillType="evenOdd"')))
     for ad in ('ic_launcher','ic_launcher_round'):
         yaz(f'mipmap-anydpi-v26/{ad}.xml','<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bg"/><foreground android:drawable="@drawable/ic_fg"/></adaptive-icon>')
+    import shutil
+    os.makedirs(R+'drawable-nodpi',exist_ok=True)
+    shutil.copy('icon.png',R+'drawable-nodpi/ic_fg.png')
+    os.remove(R+'drawable/ic_fg.xml')
     os.makedirs(R+'raw',exist_ok=True)
     w=wave.open(R+'raw/siren.wav','wb'); w.setparams((1,2,16000,0,'NONE',''))
     faz=0; veri=bytearray()
