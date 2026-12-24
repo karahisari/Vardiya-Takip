@@ -6,10 +6,10 @@ if 'android' in sys.argv:
     def vek(boy,vp,yollar):
         return f'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="{boy}dp" android:height="{boy}dp" android:viewportWidth="{vp}" android:viewportHeight="{vp}">{yollar}</vector>'
     def yol(d,renk,ek=''): return f'<path android:fillColor="{renk}" android:pathData="{d}" {ek}/>'
-    kalkan='M54,26L78,35V54C78,68 68,78 54,84C40,78 30,68 30,54V35Z'
-    yildiz='M54,39L58,49L69,50L61,57L63,68L54,62L45,68L47,57L39,50L50,49Z'
-    yaz('drawable/ic_bg.xml',vek(108,108,yol('M0,0H108V108H0Z','#0B2A5B')))
-    yaz('drawable/ic_fg.xml',vek(108,108,yol(kalkan,'#D4A017')+yol(yildiz,'#0B2A5B')))
+    def daire(r,x=54,y=54): return f'M{x-r},{y}a{r},{r} 0,1 0,{2*r},0a{r},{r} 0,1 0,{-2*r},0Z'
+    yildiz='M'+'L'.join(f'{54+r*math.sin(i*math.pi/8):.1f},{54-r*math.cos(i*math.pi/8):.1f}' for i in range(16) for r in [32 if i%2==0 else 24])+'Z'
+    yaz('drawable/ic_bg.xml',vek(108,108,yol('M0,0H108V108H0Z','#0B2A5B')+yol(daire(40),'#163D7A')))
+    yaz('drawable/ic_fg.xml',vek(108,108,yol(yildiz,'#F2C14E')+yol(daire(19),'#0B2A5B')+yol('M52,41H56V53L65,58L63,62L52,56Z','#FFFFFF')+yol('M40,76H53V83H40Z','#EF4444')+yol('M55,76H68V83H55Z','#3B82F6')))
     yaz('drawable/ic_stat_vardiya.xml',vek(24,24,yol('M12,2L21,5V12C21,17 17,20 12,22C7,20 3,17 3,12V5ZM12,7L13.5,10.5L17,11L14.5,13.5L15,17L12,15L9,17L9.5,13.5L7,11L10.5,10.5Z','#FFFFFF','android:fillType="evenOdd"')))
     for ad in ('ic_launcher','ic_launcher_round'):
         yaz(f'mipmap-anydpi-v26/{ad}.xml','<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bg"/><foreground android:drawable="@drawable/ic_fg"/></adaptive-icon>')
@@ -20,6 +20,84 @@ if 'android' in sys.argv:
         faz+=2*math.pi*(950 if (i//8000)%2 else 700)/16000
         veri+=struct.pack('<h',int(26000*math.sin(faz)))
     w.writeframes(bytes(veri)); w.close()
+    J='android/app/src/main/java/com/vardiya/takip/'
+    H='package com.vardiya.takip;\nimport android.app.*;\nimport android.content.*;\nimport android.net.Uri;\nimport android.os.Build;\nimport android.media.*;\nimport org.json.*;\n'
+    open(J+'MainActivity.java','w').write(H+"""import android.os.Bundle;
+public class MainActivity extends com.getcapacitor.BridgeActivity {
+  @Override public void onCreate(Bundle b) { registerPlugin(VardiyaAlarm.class); super.onCreate(b); }
+}""")
+    open(J+'VardiyaAlarm.java','w').write(H+"""import com.getcapacitor.*;
+import com.getcapacitor.annotation.*;
+import androidx.activity.result.ActivityResult;
+@CapacitorPlugin(name="VardiyaAlarm")
+public class VardiyaAlarm extends Plugin {
+  @PluginMethod public void sesSec(PluginCall call) {
+    Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+    i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM | RingtoneManager.TYPE_RINGTONE);
+    startActivityForResult(call, i, "secildi");
+  }
+  @ActivityCallback private void secildi(PluginCall call, ActivityResult r) {
+    JSObject o = new JSObject();
+    Uri u = r.getData() == null ? null : (Uri) r.getData().getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+    if (u != null) {
+      AlarmAlici.kayit(getContext()).edit().putString("ses", u.toString()).apply();
+      o.put("ad", RingtoneManager.getRingtone(getContext(), u).getTitle(getContext()));
+    }
+    call.resolve(o);
+  }
+  @PluginMethod public void kur(PluginCall call) {
+    AlarmAlici.kur(getContext(), call.getArray("liste").toString());
+    call.resolve();
+  }
+}""")
+    open(J+'AlarmAlici.java','w').write(H+"""public class AlarmAlici extends BroadcastReceiver {
+  static SharedPreferences kayit(Context c) { return c.getSharedPreferences("alarm", 0); }
+  static PendingIntent niyet(Context c, int id, JSONObject o) {
+    Intent i = new Intent(c, AlarmAlici.class).setAction("cal").putExtra("id", id);
+    if (o != null) i.putExtra("t", o.optString("title")).putExtra("b", o.optString("body"));
+    return PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+  static void kur(Context c, String json) {
+    AlarmManager am = c.getSystemService(AlarmManager.class);
+    try {
+      JSONArray eski = new JSONArray(kayit(c).getString("liste", "[]"));
+      for (int k = 0; k < eski.length(); k++) am.cancel(niyet(c, eski.getJSONObject(k).getInt("id"), null));
+      kayit(c).edit().putString("liste", json).apply();
+      JSONArray yeni = new JSONArray(json);
+      PendingIntent ac = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+      for (int k = 0; k < yeni.length(); k++) {
+        JSONObject o = yeni.getJSONObject(k);
+        if (o.getLong("at") > System.currentTimeMillis())
+          am.setAlarmClock(new AlarmManager.AlarmClockInfo(o.getLong("at"), ac), niyet(c, o.getInt("id"), o));
+      }
+    } catch (Exception e) { android.util.Log.e("alarm", "kurulamadi", e); }
+  }
+  @Override public void onReceive(Context c, Intent i) {
+    if (!"cal".equals(i.getAction()) && !"kapat".equals(i.getAction())) { kur(c, kayit(c).getString("liste", "[]")); return; }
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    int id = i.getIntExtra("id", 1) + 100000;
+    if ("kapat".equals(i.getAction())) { nm.cancel(id); return; }
+    if (Build.VERSION.SDK_INT < 26) return;
+    String s = kayit(c).getString("ses", null);
+    Uri ses = s != null ? Uri.parse(s) : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+    String kanal = "calar" + ses.toString().hashCode();
+    NotificationChannel ch = new NotificationChannel(kanal, "Calar alarm", NotificationManager.IMPORTANCE_HIGH);
+    ch.setSound(ses, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+    ch.enableVibration(true);
+    nm.createNotificationChannel(ch);
+    PendingIntent kapat = PendingIntent.getBroadcast(c, id, new Intent(c, AlarmAlici.class).setAction("kapat").putExtra("id", id - 100000), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    Notification n = new Notification.Builder(c, kanal)
+      .setSmallIcon(c.getResources().getIdentifier("ic_stat_vardiya", "drawable", c.getPackageName()))
+      .setContentTitle(i.getStringExtra("t")).setContentText(i.getStringExtra("b"))
+      .setCategory(Notification.CATEGORY_ALARM).setDeleteIntent(kapat).setTimeoutAfter(300000)
+      .addAction(new Notification.Action.Builder(null, "KAPAT", kapat).build()).build();
+    n.flags |= Notification.FLAG_INSISTENT;
+    nm.notify(id, n);
+  }
+}""")
+    M='android/app/src/main/AndroidManifest.xml'
+    m=open(M).read().replace('</application>','<receiver android:name=".AlarmAlici" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver></application>')
+    open(M,'w').write(m.replace('</manifest>','<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/></manifest>'))
     sys.exit()
 import glob
 src='index.html'
@@ -82,11 +160,17 @@ function temaDegistir() {
 temaUygula(localStorage.getItem('tema') || 'koyu');
 
 // ===================== ALARM =====================
-const VARSAYILAN = { gBas:'07:00', gBit:'19:00', nBas:'19:00', nBit:'07:00', vardiyaAcik:false, vardiyaOnce:2, vardiyaSes:'v-alarm', aracAcik:false, aracOnce:1, aracSes:'v-ses' };
+const VARSAYILAN = { gBas:'07:00', gBit:'19:00', nBas:'19:00', nBit:'07:00', vardiyaAcik:false, vardiyaDk:120, vardiyaSes:'v-alarm', aracAcik:false, aracDk:60, aracSes:'v-ses' };
 let alarm = { ...VARSAYILAN, ...JSON.parse(localStorage.getItem('alarm') || '{}') };
-const ALANLAR = ['gBas','gBit','nBas','nBit','vardiyaOnce','vardiyaSes','aracOnce','aracSes'];
+const ALANLAR = ['gBas','gBit','nBas','nBit','vardiyaDk','vardiyaSes','aracDk','aracSes'];
 let bildirimZaman = null;
 const LN = () => window.Capacitor?.Plugins?.LocalNotifications;
+const VA = () => window.Capacitor?.Plugins?.VardiyaAlarm;
+async function alarmSesiSec() {
+  if (!VA()) return alert('Yalnızca APK uygulamasında çalışır.');
+  const r = await VA().sesSec();
+  if (r.ad) { alert('Alarm sesi: ' + r.ad); window.bildirimKur(); }
+}
 function alarmEkran() {
   ALANLAR.forEach(k => document.getElementById(k).value = alarm[k]);
   ['vardiya','arac'].forEach(k => {
@@ -115,20 +199,22 @@ async function bildirimPlanla() {
   await LN().createChannel({ id:'v-sessiz', name:'Sessiz', importance:2, visibility:1 });
   const eski = await LN().getPending();
   if (eski.notifications.length) await LN().cancel({ notifications: eski.notifications });
-  if (!alarm.vardiyaAcik && !alarm.aracAcik) return;
+  if (!alarm.vardiyaAcik && !alarm.aracAcik) { await VA()?.kur({ liste: [] }); return; }
   const refDate = parseDate(document.getElementById('refDate').value);
   const refGunNo = parseInt(document.getElementById('refGunNo').value) || 1;
   const grup = document.getElementById('benimGrup').value;
   const arac = kisiler.length >= 2 ? aracHesapla(false, 1500) : [];
   const simdiki = new Date();
   const bugun = new Date(simdiki.getFullYear(), simdiki.getMonth(), simdiki.getDate());
-  const liste = [];
+  const liste = [], calar = [];
   const aralik = tip => tip === 'gunduz' ? `${alarm.gBas}–${alarm.gBit}` : `${alarm.nBas}–${alarm.nBit}`;
   const ekle = (id, k, gun, tip, title, body) => {
     const [sa, dk] = (tip === 'gunduz' ? alarm.gBas : alarm.nBas).split(':').map(Number);
     const at = new Date(gun); at.setHours(sa, dk, 0, 0);
-    at.setTime(at.getTime() - Number(alarm[k+'Once']) * 3600000);
-    if (at > simdiki) liste.push({ id, title, body, channelId: alarm[k+'Ses'], smallIcon:'ic_stat_vardiya', schedule:{ at, allowWhileIdle:true } });
+    at.setTime(at.getTime() - Number(alarm[k+'Dk']) * 60000);
+    if (at <= simdiki) return;
+    if (alarm[k+'Ses'] === 'v-alarm') calar.push({ id, title, body, at: at.getTime() });
+    else liste.push({ id, title, body, channelId: alarm[k+'Ses'], smallIcon:'ic_stat_vardiya', schedule:{ at, allowWhileIdle:true } });
   };
   for (let i = 0; i <= 60; i++) {
     const gun = addDays(bugun, i);
@@ -140,6 +226,7 @@ async function bildirimPlanla() {
     if (alarm.aracAcik && satir)
       ekle(i*2+2, 'arac', gun, satir.tip, `🚗 Araç sırası: ${surucu}`, `${formatDate(gun)} · ${TIP_LABEL[satir.tip]} ${aralik(satir.tip)}`);
   }
+  await VA()?.kur({ liste: calar });
   if (liste.length) await LN().schedule({ notifications: liste });
 }
 window.bildirimKur = () => {
@@ -149,7 +236,7 @@ window.bildirimKur = () => {
 alarmEkran();
 window.bildirimKur();
 </script>""")
-rep('<!-- YERINE GEÇ MODAL -->', '<div class="tab-panel" id="panelAlarm">\n  <div class="card"><div class="arac-section-title">🕒 Görev Saatleri</div>\n  <div class="input-row"><div><label>Gündüz başlangıç</label><input type="time" id="gBas" onchange="alarmKaydet()"></div><div><label>Gündüz bitiş</label><input type="time" id="gBit" onchange="alarmKaydet()"></div><div><label>Gece başlangıç</label><input type="time" id="nBas" onchange="alarmKaydet()"></div><div><label>Gece bitiş</label><input type="time" id="nBit" onchange="alarmKaydet()"></div></div></div>\n  <div class="card"><div class="arac-section-title">📅 Vardiya Alarmı</div>\n    <button class="mod-btn" id="vardiyaAcik" style="width:100%;margin-bottom:12px" onclick="alarmAcKapat(\'vardiya\')"></button>\n    <div class="input-row"><div><label>Görevden kaç saat önce</label><input type="number" id="vardiyaOnce" min="0" max="24" step="0.5" onchange="alarmKaydet()"></div>\n    <div><label>Bildirim tipi</label><select id="vardiyaSes" onchange="alarmKaydet()"><option value="v-ses">🔔 Sadece bildirim sesi</option><option value="v-alarm">🚨 Alarm (uzun siren)</option><option value="v-sessiz">🔇 Sessiz</option></select></div></div>\n  </div>\n  <div class="card"><div class="arac-section-title">🚗 Araç Sırası Alarmı</div>\n    <button class="mod-btn" id="aracAcik" style="width:100%;margin-bottom:12px" onclick="alarmAcKapat(\'arac\')"></button>\n    <div class="input-row"><div><label>Görevden kaç saat önce</label><input type="number" id="aracOnce" min="0" max="24" step="0.5" onchange="alarmKaydet()"></div>\n    <div><label>Bildirim tipi</label><select id="aracSes" onchange="alarmKaydet()"><option value="v-ses">🔔 Sadece bildirim sesi</option><option value="v-alarm">🚨 Alarm (uzun siren)</option><option value="v-sessiz">🔇 Sessiz</option></select></div></div>\n  </div>\n</div>\n\n<!-- YERINE GEÇ MODAL -->')
+rep('<!-- YERINE GEÇ MODAL -->', '<div class="tab-panel" id="panelAlarm">\n  <div class="card"><div class="arac-section-title">🕒 Görev Saatleri</div>\n  <div class="input-row"><div><label>Gündüz başlangıç</label><input type="time" id="gBas" onchange="alarmKaydet()"></div><div><label>Gündüz bitiş</label><input type="time" id="gBit" onchange="alarmKaydet()"></div><div><label>Gece başlangıç</label><input type="time" id="nBas" onchange="alarmKaydet()"></div><div><label>Gece bitiş</label><input type="time" id="nBit" onchange="alarmKaydet()"></div></div></div>\n  <button class="btn secondary" style="margin:0 0 16px" onclick="alarmSesiSec()">🎵 Alarm sesini telefondan seç</button>\n  <div class="card"><div class="arac-section-title">📅 Vardiya Alarmı</div>\n    <button class="mod-btn" id="vardiyaAcik" style="width:100%;margin-bottom:12px" onclick="alarmAcKapat(\'vardiya\')"></button>\n    <div class="input-row"><div><label>Görevden kaç dakika önce</label><input type="number" id="vardiyaDk" min="0" max="1440" step="5" onchange="alarmKaydet()"></div>\n    <div><label>Bildirim tipi</label><select id="vardiyaSes" onchange="alarmKaydet()"><option value="v-ses">🔔 Sadece bildirim sesi</option><option value="v-alarm">⏰ Alarm saati gibi</option><option value="v-sessiz">🔇 Sessiz</option></select></div></div>\n  </div>\n  <div class="card"><div class="arac-section-title">🚗 Araç Sırası Alarmı</div>\n    <button class="mod-btn" id="aracAcik" style="width:100%;margin-bottom:12px" onclick="alarmAcKapat(\'arac\')"></button>\n    <div class="input-row"><div><label>Görevden kaç dakika önce</label><input type="number" id="aracDk" min="0" max="1440" step="5" onchange="alarmKaydet()"></div>\n    <div><label>Bildirim tipi</label><select id="aracSes" onchange="alarmKaydet()"><option value="v-ses">🔔 Sadece bildirim sesi</option><option value="v-alarm">⏰ Alarm saati gibi</option><option value="v-sessiz">🔇 Sessiz</option></select></div></div>\n  </div>\n</div>\n\n<!-- YERINE GEÇ MODAL -->')
 rep('🚗 Araç Sırası</button>', """🚗 Araç Sırası</button>
   <button class="nav-tab" id="tabAlarm" onclick="switchTab('alarm')">⏰ Alarm</button>""")
 rep("document.querySelector('.tab-panel.active').id === 'panelVardiya' ? 'vardiya' : 'arac'", "document.querySelector('.tab-panel.active').id.slice(5).toLowerCase()")
